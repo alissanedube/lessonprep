@@ -2,8 +2,8 @@
 
 Layout (see proposal, section 8):
   data/tutors.json            every tutor's account + public profile
-  data/tutors/<tutor_id>.json that tutor's private data: students, trial requests
-                              (later: lessons, difficulty tags, tasks, plans)
+  data/tutors/<tutor_id>.json that tutor's private data: students, lessons,
+                              lesson plans, trial requests
 
 This module is the only place that reads or writes files, so the rest of
 the app never touches the disk directly.
@@ -58,7 +58,7 @@ def _tutor_file(tutor_id):
 
 
 def _empty_workspace():
-    return {"students": [], "trial_requests": []}
+    return {"students": [], "lessons": [], "plans": [], "trial_requests": []}
 
 
 def _now():
@@ -122,6 +122,17 @@ def list_students(tutor_id):
     return _load(_tutor_file(tutor_id), _empty_workspace()).get("students", [])
 
 
+def get_student(tutor_id, student_id):
+    """Return one student, but only if it is in THIS tutor's file.
+    A student id from another tutor is simply not found -> None (404)."""
+    if not UUID_RE.match(student_id or ""):
+        return None
+    for s in list_students(tutor_id):
+        if s["id"] == student_id:
+            return s
+    return None
+
+
 def create_student(tutor_id, name, language, level, goal):
     with _lock:
         path = _tutor_file(tutor_id)
@@ -133,12 +144,152 @@ def create_student(tutor_id, name, language, level, goal):
             "language": language,
             "level": level,
             "goal": goal,
+            "resolved": [],  # difficulty tags the tutor marked as resolved
             "created_at": _now(),
         }
         ws.setdefault("students", []).append(student)
         _save(path, ws)
         return student
 
+
+def update_student(tutor_id, student_id, name, language, level, goal):
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        for s in ws.get("students", []):
+            if s["id"] == student_id:
+                s.update(name=name, language=language, level=level, goal=goal)
+                _save(path, ws)
+                return True
+        return False
+
+
+def delete_student(tutor_id, student_id):
+    """Delete a student AND everything linked to it (lessons, plan),
+    so no orphan records stay in the file."""
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        before = len(ws.get("students", []))
+        ws["students"] = [s for s in ws.get("students", []) if s["id"] != student_id]
+        if len(ws["students"]) == before:
+            return False
+        ws["lessons"] = [l for l in ws.get("lessons", []) if l["student_id"] != student_id]
+        ws["plans"] = [p for p in ws.get("plans", []) if p["student_id"] != student_id]
+        _save(path, ws)
+        return True
+
+
+def set_difficulty_resolved(tutor_id, student_id, tag, resolved):
+    """Mark a difficulty tag as resolved (True) or active again (False)."""
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        for s in ws.get("students", []):
+            if s["id"] == student_id:
+                tags = set(s.get("resolved", []))
+                if resolved:
+                    tags.add(tag)
+                else:
+                    tags.discard(tag)
+                s["resolved"] = sorted(tags)
+                _save(path, ws)
+                return True
+        return False
+
+
+# ---------- Lessons (dated notes, linked to a student by student_id) ----------
+
+def list_lessons(tutor_id, student_id):
+    """The student's lessons, most recent first."""
+    lessons = _load(_tutor_file(tutor_id), _empty_workspace()).get("lessons", [])
+    mine = [l for l in lessons if l["student_id"] == student_id]
+    return sorted(mine, key=lambda l: (l["date"], l["created_at"]), reverse=True)
+
+
+def list_all_lessons(tutor_id):
+    return _load(_tutor_file(tutor_id), _empty_workspace()).get("lessons", [])
+
+
+def create_lesson(tutor_id, student_id, date, topic, progress, difficulties, next_action):
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        lesson = {
+            "id": str(uuid.uuid4()),
+            "student_id": student_id,
+            "tutor_id": tutor_id,
+            "date": date,                  # "YYYY-MM-DD"
+            "topic": topic,
+            "progress": progress,
+            "difficulties": difficulties,  # list of normalized tags
+            "next_action": next_action,
+            "created_at": _now(),
+        }
+        ws.setdefault("lessons", []).append(lesson)
+        # A "resolved" difficulty that shows up again becomes active again.
+        for s in ws.get("students", []):
+            if s["id"] == student_id:
+                s["resolved"] = [t for t in s.get("resolved", []) if t not in difficulties]
+        _save(path, ws)
+        return lesson
+
+
+def delete_lesson(tutor_id, student_id, lesson_id):
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        lessons = ws.get("lessons", [])
+        kept = [l for l in lessons
+                if not (l["id"] == lesson_id and l["student_id"] == student_id)]
+        if len(kept) == len(lessons):
+            return False
+        ws["lessons"] = kept
+        _save(path, ws)
+        return True
+
+
+# ---------- Lesson plans (one current plan per student) ----------
+
+def get_plan(tutor_id, student_id):
+    for p in _load(_tutor_file(tutor_id), _empty_workspace()).get("plans", []):
+        if p["student_id"] == student_id:
+            return p
+    return None
+
+
+def list_plans(tutor_id):
+    return _load(_tutor_file(tutor_id), _empty_workspace()).get("plans", [])
+
+
+def save_plan(tutor_id, student_id, focus, activity, ready):
+    """Create or replace the student's plan for the next lesson."""
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        plans = [p for p in ws.get("plans", []) if p["student_id"] != student_id]
+        plans.append({
+            "student_id": student_id,
+            "tutor_id": tutor_id,
+            "focus": focus,
+            "activity": activity,
+            "ready": ready,
+            "updated_at": _now(),
+        })
+        ws["plans"] = plans
+        _save(path, ws)
+
+
+def clear_plan(tutor_id, student_id):
+    """Called after a new lesson is recorded: the old plan was used."""
+    with _lock:
+        path = _tutor_file(tutor_id)
+        ws = _load(path, _empty_workspace())
+        ws["plans"] = [p for p in ws.get("plans", []) if p["student_id"] != student_id]
+        _save(path, ws)
+
+
+# ---------- Trial requests (written from the public page) ----------
 
 def list_trial_requests(tutor_id):
     return _load(_tutor_file(tutor_id), _empty_workspace()).get("trial_requests", [])

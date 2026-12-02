@@ -292,6 +292,66 @@ def delete_student(student_id):
     return redirect(url_for("dashboard"))
 
 
+# ---------- Lessons and difficulties ----------
+
+@app.route("/students/<student_id>/lessons", methods=["POST"])
+@login_required
+def add_lesson(student_id):
+    owned_student_or_404(student_id)
+    lesson_date, date_error = parse_lesson_date(field("date"))
+    topic = field("topic")
+    progress = field("progress")
+    next_action = field("next_action")
+    difficulties, tag_error = prep.parse_difficulties(field("difficulties"))
+
+    errors = [e for e in (date_error, tag_error) if e]
+    if not 1 <= len(topic) <= 100:
+        errors.append("Topic is required (max 100 characters).")
+    if len(progress) > 500:
+        errors.append("Progress: max 500 characters.")
+    if len(next_action) > 200:
+        errors.append("Next action: max 200 characters.")
+
+    if errors:
+        flash_all(errors)
+    else:
+        storage.create_lesson(session["tutor_id"], student_id, lesson_date, topic,
+                              progress, difficulties, next_action)
+        # The previous plan was for this lesson: it has now been used.
+        storage.clear_plan(session["tutor_id"], student_id)
+        flash("Lesson saved.", "success")
+    return redirect(url_for("student_page", student_id=student_id))
+
+
+@app.route("/students/<student_id>/lessons/<lesson_id>/delete", methods=["POST"])
+@login_required
+def delete_lesson(student_id, lesson_id):
+    owned_student_or_404(student_id)
+    if not storage.delete_lesson(session["tutor_id"], student_id, lesson_id):
+        abort(404)
+    flash("Lesson deleted.", "success")
+    return redirect(url_for("student_page", student_id=student_id))
+
+
+@app.route("/students/<student_id>/difficulties", methods=["POST"])
+@login_required
+def update_difficulty(student_id):
+    """Mark a difficulty resolved, or make it active again."""
+    owned_student_or_404(student_id)
+    tag = field("tag").lower()
+    action = field("action")
+    if not tag or len(tag) > prep.MAX_TAG_LENGTH or action not in ("resolve", "reopen"):
+        abort(400)
+    storage.set_difficulty_resolved(session["tutor_id"], student_id, tag,
+                                    resolved=(action == "resolve"))
+    flash(f"“{tag}” marked as {'resolved' if action == 'resolve' else 'active'}.",
+          "success")
+    # Go back to the page the tutor came from (student page or prepare page).
+    if field("back") == "prepare":
+        return redirect(url_for("prepare", student_id=student_id))
+    return redirect(url_for("student_page", student_id=student_id))
+
+
 @app.route("/profile", methods=["POST"])
 @login_required
 def edit_profile():
@@ -317,6 +377,11 @@ def edit_profile():
 
 
 # ---------- Errors ----------
+
+@app.errorhandler(400)
+def bad_request(_e):
+    return render_template("error.html", message="This request is not valid."), 400
+
 
 @app.errorhandler(404)
 def not_found(_e):

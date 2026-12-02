@@ -12,14 +12,103 @@
   </header>
 
   <div class="dashboard-layout">
-    <!-- Left column: lessons (added in the next step) -->
-    <section class="panel" aria-labelledby="lessons-title">
-      <h2 id="lessons-title">Lessons</h2>
-      <p class="empty">No lessons recorded yet.</p>
-    </section>
-
-    <!-- Right column: edit / delete the student -->
+    <!-- Left column: difficulties and lesson history -->
     <div class="side">
+      <section class="panel" aria-labelledby="difficulties-title">
+        <h2 id="difficulties-title">Difficulties</h2>
+        {% if difficulties %}
+          <p class="hint">Highlighted = active and seen in 2 or more lessons.</p>
+          <ul class="tag-list">
+            {% for d in difficulties %}
+              <li class="tag-row{% if d.recurring %} recurring{% endif %}{% if d.resolved %} resolved{% endif %}">
+                <span class="tag">{{ d.tag }}</span>
+                <span class="tag-count">{{ d.count }} lesson{{ 's' if d.count > 1 }}</span>
+                {% if d.resolved %}<span class="tag-status">resolved</span>{% endif %}
+                <form action="{{ url_for('update_difficulty', student_id=student.id) }}" method="post" class="inline-form">
+                  <input type="hidden" name="tag" value="{{ d.tag }}">
+                  {% if d.resolved %}
+                    <input type="hidden" name="action" value="reopen">
+                    <button type="submit" class="link-button">Mark active</button>
+                  {% else %}
+                    <input type="hidden" name="action" value="resolve">
+                    <button type="submit" class="link-button">Mark resolved</button>
+                  {% endif %}
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty">No difficulties recorded yet. Add them in the lesson form.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel" aria-labelledby="lessons-title">
+        <h2 id="lessons-title">Lessons ({{ lessons|length }})</h2>
+        {% if lessons %}
+          <ol class="lesson-list">
+            {% for l in lessons %}
+              <li class="lesson">
+                <h3><time datetime="{{ l.date }}">{{ l.date }}</time> · {{ l.topic }}</h3>
+                {% if l.progress %}<p><strong>Progress:</strong> {{ l.progress }}</p>{% endif %}
+                {% if l.difficulties %}
+                  <p><strong>Difficulties:</strong>
+                    {% for t in l.difficulties %}<span class="tag">{{ t }}</span> {% endfor %}
+                  </p>
+                {% endif %}
+                {% if l.next_action %}<p><strong>Next time:</strong> {{ l.next_action }}</p>{% endif %}
+                <form action="{{ url_for('delete_lesson', student_id=student.id, lesson_id=l.id) }}" method="post"
+                      data-confirm="Delete the lesson of {{ l.date }}?">
+                  <button type="submit" class="link-button danger-link">Delete lesson</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="empty">No lessons recorded yet.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- Right column: new lesson, edit / delete the student -->
+    <div class="side">
+      <section class="panel" aria-labelledby="new-lesson-title">
+        <h2 id="new-lesson-title">Record a lesson</h2>
+        <form id="lesson-form" action="{{ url_for('add_lesson', student_id=student.id) }}" method="post" novalidate>
+          <div class="field">
+            <label for="date">Date</label>
+            <input type="date" id="date" name="date" required max="{{ today }}" value="{{ today }}"
+                   aria-describedby="date-hint">
+            <p class="hint" id="date-hint" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="topic">Topic</label>
+            <input type="text" id="topic" name="topic" maxlength="100" required
+                   placeholder="e.g. Talking about the weekend" aria-describedby="topic-hint">
+            <p class="hint" id="topic-hint" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="progress">Progress</label>
+            <textarea id="progress" name="progress" rows="2" maxlength="500"></textarea>
+          </div>
+          <div class="field">
+            <label for="difficulties">Difficulties (comma separated)</label>
+            <input type="text" id="difficulties" name="difficulties" maxlength="250"
+                   placeholder="e.g. past tense, noun gender" list="known-tags"
+                   aria-describedby="difficulties-hint">
+            <datalist id="known-tags">
+              {% for d in difficulties %}<option value="{{ d.tag }}">{% endfor %}
+            </datalist>
+            <p class="hint" id="difficulties-hint">Use the same words each time so a difficulty can be recognised again.</p>
+          </div>
+          <div class="field">
+            <label for="next_action">Action for next time</label>
+            <input type="text" id="next_action" name="next_action" maxlength="200"
+                   placeholder="e.g. Prepare a group conversation exercise">
+          </div>
+          <button type="submit" class="button">Save lesson</button>
+        </form>
+      </section>
+
       <details class="panel">
         <summary><h2>Edit student</h2></summary>
         <form action="{{ url_for('edit_student', student_id=student.id) }}" method="post">
@@ -63,4 +152,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/confirm.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lesson.js') }}"></script>
 {% endblock %}

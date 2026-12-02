@@ -273,3 +273,32 @@ details.panel[open] summary { margin-bottom: 1rem; }
 .student-card h3 a { color: var(--ink); }
 .button-danger { background: var(--error); }
 .danger-zone p { color: var(--muted); }
+
+/* ---------- Lessons and difficulties ---------- */
+.tag {
+  display: inline-block;
+  background: #f1ede6;
+  border-radius: 6px;
+  padding: 0 0.4rem;
+  font-size: 0.9rem;
+}
+.tag-list { list-style: none; padding: 0; margin: 0; }
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+}
+.tag-row.recurring { background: #fff4e0; border-left: 4px solid #c47f00; }
+.tag-row.recurring .tag { background: #ffe2b0; font-weight: 600; }
+.tag-row.resolved .tag { text-decoration: line-through; color: var(--muted); }
+.tag-count, .tag-status { color: var(--muted); font-size: 0.85rem; }
+.inline-form { display: inline; margin-left: auto; }
+
+.lesson-list { list-style: none; padding: 0; margin: 0; }
+.lesson { border-top: 1px solid var(--border); padding: 0.75rem 0; }
+.lesson h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.lesson p { margin: 0.2rem 0; overflow-wrap: anywhere; }
+.danger-link { color: var(--error); font-size: 0.85rem; }

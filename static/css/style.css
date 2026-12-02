@@ -302,3 +302,39 @@ details.panel[open] summary { margin-bottom: 1rem; }
 .lesson h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .lesson p { margin: 0.2rem 0; overflow-wrap: anywhere; }
 .danger-link { color: var(--error); font-size: 0.85rem; }
+
+/* ---------- Prepare page and plan status ---------- */
+.prepare-page h1 { font-family: Georgia, serif; margin-bottom: 0.25rem; }
+.muted, .summary { color: var(--muted); }
+.big-goal { font-size: 1.15rem; margin: 0 0 0.25rem; }
+.next-action { background: var(--accent-light); padding: 0.5rem; border-radius: 6px; }
+.recurring-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.why { width: 100%; font-size: 0.9rem; color: var(--muted); }
+.why ul { margin: 0.25rem 0 0; }
+.tag-warn { background: #ffe2b0; }
+
+.plan-status {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.plan-status.ready { background: var(--accent-light); color: var(--accent); }
+.plan-status.draft { background: #fff4e0; color: #8a5a00; }
+.plan-status.none { background: #f1ede6; color: var(--muted); }
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem !important;
+}
+.button-small { padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+
+@media (min-width: 500px) {
+  .filters { grid-template-columns: 2fr 1fr 1fr; }
+}
+.student-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Prepare · {{ student.name }}{% endblock %}
+{% block content %}
+<section class="prepare-page">
+  <p><a href="{{ url_for('student_page', student_id=student.id) }}">&larr; {{ student.name }}'s lessons</a></p>
+  <h1>Prepare next lesson with {{ student.name }}</h1>
+  <p class="muted">{{ student.language }} · <span class="badge">{{ student.level }}</span></p>
+
+  <div class="dashboard-layout">
+    <div class="side">
+      <!-- 1. The learner's own goal -->
+      <section class="panel" aria-labelledby="goal-title">
+        <h2 id="goal-title">Goal</h2>
+        {% if student.goal %}
+          <p class="big-goal">{{ student.goal }}</p>
+          <button type="button" class="link-button use-focus" data-focus="{{ student.goal }}">Use as focus</button>
+        {% else %}
+          <p class="empty">No goal recorded. <a href="{{ url_for('student_page', student_id=student.id) }}">Add one</a>.</p>
+        {% endif %}
+      </section>
+
+      <!-- 2. Where the last lesson stopped -->
+      <section class="panel" aria-labelledby="last-title">
+        <h2 id="last-title">Last lesson</h2>
+        {% if last_lesson %}
+          <p><strong><time datetime="{{ last_lesson.date }}">{{ last_lesson.date }}</time></strong> · {{ last_lesson.topic }}</p>
+          {% if last_lesson.progress %}<p>{{ last_lesson.progress }}</p>{% endif %}
+          {% if last_lesson.next_action %}
+            <p class="next-action"><strong>Promised for next time:</strong> {{ last_lesson.next_action }}</p>
+            <button type="button" class="link-button use-focus" data-focus="{{ last_lesson.next_action }}">Use as focus</button>
+          {% endif %}
+        {% else %}
+          <p class="empty">No lesson recorded yet.</p>
+        {% endif %}
+      </section>
+
+      <!-- 3. Recurring difficulties (the 2+ lessons rule) -->
+      <section class="panel" aria-labelledby="recurring-title">
+        <h2 id="recurring-title">Recurring difficulties</h2>
+        {% if recurring %}
+          <ul class="recurring-list">
+            {% for d in recurring %}
+              <li class="tag-row recurring">
+                <span class="tag">{{ d.tag }}</span>
+                <span class="tag-count">in {{ d.lessons|length }} lessons</span>
+                <button type="button" class="link-button use-focus" data-focus="{{ d.tag }}">Use as focus</button>
+                <form action="{{ url_for('update_difficulty', student_id=student.id) }}" method="post" class="inline-form">
+                  <input type="hidden" name="tag" value="{{ d.tag }}">
+                  <input type="hidden" name="action" value="resolve">
+                  <input type="hidden" name="back" value="prepare">
+                  <button type="submit" class="link-button">Mark resolved</button>
+                </form>
+                <!-- Why was it flagged? The source lessons, always visible. -->
+                <details class="why">
+                  <summary>Why?</summary>
+                  <ul>
+                    {% for l in d.lessons %}
+                      <li><time datetime="{{ l.date }}">{{ l.date }}</time> · {{ l.topic }}</li>
+                    {% endfor %}
+                  </ul>
+                </details>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty">No active difficulty has appeared in two or more lessons.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- 4. The plan -->
+    <section class="panel" aria-labelledby="plan-title">
+      <h2 id="plan-title">My plan</h2>
+      {% if plan %}
+        <p class="plan-status {{ 'ready' if plan.ready else 'draft' }}">
+          {{ 'Ready' if plan.ready else 'Draft' }} · saved {{ plan.updated_at[:10] }}
+        </p>
+      {% endif %}
+      <form action="{{ url_for('save_plan', student_id=student.id) }}" method="post">
+        <div class="field">
+          <label for="focus">Focus</label>
+          <input type="text" id="focus" name="focus" maxlength="100" required
+                 value="{{ plan.focus if plan else '' }}" placeholder="Click “Use as focus” or type one">
+        </div>
+        <div class="field">
+          <label for="activity">Activity plan</label>
+          <textarea id="activity" name="activity" rows="6" maxlength="1000">{{ plan.activity if plan else '' }}</textarea>
+        </div>
+        <div class="field">
+          <label class="inline">
+            <input type="checkbox" name="ready" value="yes" {% if plan and plan.ready %}checked{% endif %}>
+            This lesson is ready
+          </label>
+        </div>
+        <button type="submit" class="button">Save plan</button>
+      </form>
+    </section>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/prepare.js') }}"></script>
+{% endblock %}

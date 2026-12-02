@@ -228,12 +228,31 @@ def dashboard():
         session.clear()
         return redirect(url_for("login"))
     students = storage.list_students(tutor["id"])
+    lessons = storage.list_all_lessons(tutor["id"])
+    plans = {p["student_id"]: p for p in storage.list_plans(tutor["id"])}
+
+    # For each student: recurring difficulties, last lesson date, plan status.
+    overview = {}
+    for s in students:
+        mine = [l for l in lessons if l["student_id"] == s["id"]]
+        overview[s["id"]] = {
+            "recurring": [d["tag"] for d in
+                          prep.recurring_difficulties(mine, s.get("resolved", []))],
+            "last_date": max((l["date"] for l in mine), default=None),
+            "plan": plans.get(s["id"]),
+        }
+
     languages = sorted({s["language"] for s in students}, key=str.lower)
+    all_recurring = sorted({t for o in overview.values() for t in o["recurring"]})
+    need_plan = sum(1 for o in overview.values() if not (o["plan"] and o["plan"]["ready"]))
     return render_template(
         "dashboard.html",
         tutor=tutor,
         students=students,
+        overview=overview,
         languages=languages,
+        all_recurring=all_recurring,
+        need_plan=need_plan,
         requests=storage.list_trial_requests(tutor["id"]),
         levels=LEVELS,
     )
@@ -350,6 +369,46 @@ def update_difficulty(student_id):
     if field("back") == "prepare":
         return redirect(url_for("prepare", student_id=student_id))
     return redirect(url_for("student_page", student_id=student_id))
+
+
+# ---------- Prepare next lesson ----------
+
+@app.route("/students/<student_id>/prepare")
+@login_required
+def prepare(student_id):
+    """Everything needed to decide what to teach this student next,
+    on one page: goal, last lesson, recurring difficulties, plan."""
+    student = owned_student_or_404(student_id)
+    lessons = storage.list_lessons(session["tutor_id"], student_id)
+    return render_template(
+        "prepare.html",
+        student=student,
+        last_lesson=lessons[0] if lessons else None,
+        recurring=prep.recurring_difficulties(lessons, student.get("resolved", [])),
+        plan=storage.get_plan(session["tutor_id"], student_id),
+    )
+
+
+@app.route("/students/<student_id>/plan", methods=["POST"])
+@login_required
+def save_plan(student_id):
+    owned_student_or_404(student_id)
+    focus = field("focus")
+    activity = field("activity")
+    ready = request.form.get("ready") == "yes"
+
+    errors = []
+    if not 1 <= len(focus) <= 100:
+        errors.append("Choose a focus for the next lesson (max 100 characters).")
+    if len(activity) > 1000:
+        errors.append("Activity plan: max 1000 characters.")
+
+    if errors:
+        flash_all(errors)
+    else:
+        storage.save_plan(session["tutor_id"], student_id, focus, activity, ready)
+        flash("Plan saved." + (" Marked as ready." if ready else ""), "success")
+    return redirect(url_for("prepare", student_id=student_id))
 
 
 @app.route("/profile", methods=["POST"])

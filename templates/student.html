@@ -9,6 +9,7 @@
       <p>{{ student.language }} · <span class="badge">{{ student.level }}</span></p>
       {% if student.goal %}<p class="goal">Goal: {{ student.goal }}</p>{% endif %}
     </div>
+    <a class="button" href="{{ url_for('prepare', student_id=student.id) }}">Prepare next lesson</a>
   </header>
 
   <div class="dashboard-layout">

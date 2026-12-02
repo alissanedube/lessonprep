@@ -12,6 +12,12 @@
     <!-- Left column: students -->
     <section class="panel" aria-labelledby="students-title">
       <h2 id="students-title">My students (<span id="student-count">{{ students|length }}</span>)</h2>
+      {% if students %}
+        <p class="summary">
+          {% if need_plan %}<strong>{{ need_plan }}</strong> student{{ 's' if need_plan > 1 }} without a ready plan.
+          {% else %}Every next lesson is ready.{% endif %}
+        </p>
+      {% endif %}
 
       {% if students %}
         <div class="filters">
@@ -28,14 +34,41 @@
               {% endfor %}
             </select>
           </div>
+          <div>
+            <label for="difficulty-filter">Recurring difficulty</label>
+            <select id="difficulty-filter">
+              <option value="">Any</option>
+              {% for tag in all_recurring %}
+                <option value="{{ tag }}">{{ tag }}</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
 
         <ul class="student-list" id="student-list">
           {% for s in students %}
-            <li class="student-card" data-name="{{ s.name|lower }}" data-language="{{ s.language|lower }}">
+            {% set o = overview[s.id] %}
+            <li class="student-card" data-name="{{ s.name|lower }}" data-language="{{ s.language|lower }}"
+                data-difficulties="{{ o.recurring|join('|') }}">
               <h3><a href="{{ url_for('student_page', student_id=s.id) }}">{{ s.name }}</a></h3>
-              <p>{{ s.language }} · <span class="badge">{{ s.level }}</span></p>
+              <p>{{ s.language }} · <span class="badge">{{ s.level }}</span>
+                 · last lesson: {{ o.last_date or 'none yet' }}</p>
               {% if s.goal %}<p class="goal">Goal: {{ s.goal }}</p>{% endif %}
+              {% if o.recurring %}
+                <p class="goal">Recurring:
+                  {% for t in o.recurring %}<span class="tag tag-warn">{{ t }}</span> {% endfor %}
+                </p>
+              {% endif %}
+              <p class="card-actions">
+                {% if o.plan and o.plan.ready %}
+                  <span class="plan-status ready">Plan ready</span>
+                {% elif o.plan %}
+                  <span class="plan-status draft">Plan in progress</span>
+                {% else %}
+                  <span class="plan-status none">No plan yet</span>
+                {% endif %}
+                <a class="button button-small" href="{{ url_for('prepare', student_id=s.id) }}">Prepare next lesson</a>
+              </p>
             </li>
           {% endfor %}
         </ul>

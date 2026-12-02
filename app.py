@@ -1,13 +1,17 @@
 """LessonPrep — lesson preparation for independent language tutors.
 
-Milestone version:
+Final version:
   - public landing page
   - public tutor profile with a trial-lesson request form (no account needed)
   - registration, login, logout (hashed passwords, sessions)
   - protected dashboard: the tutor's own students, profile and trial requests
+  - students: create, read, update, delete
+  - dated lesson notes with difficulty tags
+  - "Prepare next lesson" page: goal, last lesson, recurring difficulties, plan
 """
 import os
 import re
+from datetime import date
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -15,6 +19,7 @@ from flask import (Flask, abort, flash, redirect, render_template, request,
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import prep
 import storage
 
 load_dotenv()  # reads SECRET_KEY and FLASK_DEBUG from the .env file
@@ -56,6 +61,55 @@ def field(name):
 
 def valid_email(email):
     return bool(EMAIL_RE.match(email)) and len(email) <= 120
+
+
+def owned_student_or_404(student_id):
+    """Authorization check used by every student route.
+    The student is looked up ONLY in the logged-in tutor's own file,
+    so an id belonging to another tutor gives 404, never their data."""
+    student = storage.get_student(session["tutor_id"], student_id)
+    if student is None:
+        abort(404)
+    return student
+
+
+def read_student_form():
+    """Read and validate the student form (used by add AND edit)."""
+    data = {
+        "name": field("name"),
+        "language": field("language"),
+        "level": field("level"),
+        "goal": field("goal"),
+    }
+    errors = []
+    if not 1 <= len(data["name"]) <= 60:
+        errors.append("Student name is required (max 60 characters).")
+    if not 1 <= len(data["language"]) <= 40:
+        errors.append("Language is required (max 40 characters).")
+    if data["level"] not in LEVELS:
+        errors.append("Choose a level between A1 and C2.")
+    if len(data["goal"]) > 200:
+        errors.append("Learning goal must be 200 characters or less.")
+    return data, errors
+
+
+def parse_lesson_date(text):
+    """Return (date_string, error). The date must be a real date
+    in YYYY-MM-DD format and cannot be in the future."""
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        return None, "Enter a valid lesson date."
+    if day > date.today():
+        return None, "The lesson date cannot be in the future."
+    if day.year < 2000:
+        return None, "The lesson date is too far in the past."
+    return day.isoformat(), None
+
+
+def flash_all(errors):
+    for e in errors:
+        flash(e, "error")
 
 
 # ---------- Public pages ----------
@@ -188,29 +242,53 @@ def dashboard():
 @app.route("/students", methods=["POST"])
 @login_required
 def add_student():
-    name = field("name")
-    language = field("language")
-    level = field("level")
-    goal = field("goal")
-
-    errors = []
-    if not 1 <= len(name) <= 60:
-        errors.append("Student name is required (max 60 characters).")
-    if not 1 <= len(language) <= 40:
-        errors.append("Language is required (max 40 characters).")
-    if level not in LEVELS:
-        errors.append("Choose a level between A1 and C2.")
-    if len(goal) > 200:
-        errors.append("Learning goal must be 200 characters or less.")
-
+    data, errors = read_student_form()
     if errors:
-        for e in errors:
-            flash(e, "error")
+        flash_all(errors)
     else:
         # The owner comes from the session, not from the form:
         # a tutor cannot create a student in someone else's workspace.
-        storage.create_student(session["tutor_id"], name, language, level, goal)
-        flash(f"{name} was added.", "success")
+        storage.create_student(session["tutor_id"], data["name"], data["language"],
+                               data["level"], data["goal"])
+        flash(f"{data['name']} was added.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/students/<student_id>")
+@login_required
+def student_page(student_id):
+    student = owned_student_or_404(student_id)
+    lessons = storage.list_lessons(session["tutor_id"], student_id)
+    return render_template(
+        "student.html",
+        student=student,
+        lessons=lessons,
+        difficulties=prep.all_difficulties(lessons, student.get("resolved", [])),
+        levels=LEVELS,
+        today=date.today().isoformat(),
+    )
+
+
+@app.route("/students/<student_id>/edit", methods=["POST"])
+@login_required
+def edit_student(student_id):
+    owned_student_or_404(student_id)
+    data, errors = read_student_form()
+    if errors:
+        flash_all(errors)
+    else:
+        storage.update_student(session["tutor_id"], student_id, data["name"],
+                               data["language"], data["level"], data["goal"])
+        flash("Student updated.", "success")
+    return redirect(url_for("student_page", student_id=student_id))
+
+
+@app.route("/students/<student_id>/delete", methods=["POST"])
+@login_required
+def delete_student(student_id):
+    student = owned_student_or_404(student_id)
+    storage.delete_student(session["tutor_id"], student_id)
+    flash(f"{student['name']} and their lessons were deleted.", "success")
     return redirect(url_for("dashboard"))
 
 

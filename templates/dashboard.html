@@ -33,7 +33,7 @@
         <ul class="student-list" id="student-list">
           {% for s in students %}
             <li class="student-card" data-name="{{ s.name|lower }}" data-language="{{ s.language|lower }}">
-              <h3>{{ s.name }}</h3>
+              <h3><a href="{{ url_for('student_page', student_id=s.id) }}">{{ s.name }}</a></h3>
               <p>{{ s.language }} · <span class="badge">{{ s.level }}</span></p>
               {% if s.goal %}<p class="goal">Goal: {{ s.goal }}</p>{% endif %}
             </li>

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }}{% endblock %}
+{% block content %}
+<section class="student-page">
+  <p><a href="{{ url_for('dashboard') }}">&larr; Back to my students</a></p>
+  <header class="student-header">
+    <div>
+      <h1>{{ student.name }}</h1>
+      <p>{{ student.language }} · <span class="badge">{{ student.level }}</span></p>
+      {% if student.goal %}<p class="goal">Goal: {{ student.goal }}</p>{% endif %}
+    </div>
+  </header>
+
+  <div class="dashboard-layout">
+    <!-- Left column: lessons (added in the next step) -->
+    <section class="panel" aria-labelledby="lessons-title">
+      <h2 id="lessons-title">Lessons</h2>
+      <p class="empty">No lessons recorded yet.</p>
+    </section>
+
+    <!-- Right column: edit / delete the student -->
+    <div class="side">
+      <details class="panel">
+        <summary><h2>Edit student</h2></summary>
+        <form action="{{ url_for('edit_student', student_id=student.id) }}" method="post">
+          <div class="field">
+            <label for="student-name">Name</label>
+            <input type="text" id="student-name" name="name" maxlength="60" required
+                   value="{{ student.name }}">
+          </div>
+          <div class="field">
+            <label for="language">Language learned</label>
+            <input type="text" id="language" name="language" maxlength="40" required
+                   value="{{ student.language }}">
+          </div>
+          <div class="field">
+            <label for="level">Level</label>
+            <select id="level" name="level" required>
+              {% for lvl in levels %}
+                <option value="{{ lvl }}" {% if lvl == student.level %}selected{% endif %}>{{ lvl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="goal">Learning goal</label>
+            <input type="text" id="goal" name="goal" maxlength="200" value="{{ student.goal }}">
+          </div>
+          <button type="submit" class="button">Save changes</button>
+        </form>
+      </details>
+
+      <section class="panel danger-zone" aria-labelledby="delete-title">
+        <h2 id="delete-title">Delete student</h2>
+        <p>This also deletes all of {{ student.name }}'s lessons and plan.</p>
+        <form action="{{ url_for('delete_student', student_id=student.id) }}" method="post"
+              data-confirm="Delete {{ student.name }} and all their lessons? This cannot be undone.">
+          <button type="submit" class="button button-danger">Delete {{ student.name }}</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/confirm.js') }}"></script>
+{% endblock %}

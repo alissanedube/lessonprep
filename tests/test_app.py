@@ -1,0 +1,156 @@
+"""Automated checks for the most important rules of LessonPrep.
+
+Run from the project folder:   python -m unittest discover tests
+
+Every test uses a temporary data folder, so real data is never touched.
+"""
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("SECRET_KEY", "test-only-secret")
+
+import storage  # noqa: E402
+import prep     # noqa: E402
+from app import app  # noqa: E402
+
+
+class LessonPrepTests(unittest.TestCase):
+
+    def setUp(self):
+        # Point the storage module at an empty temporary folder.
+        self.tmp = tempfile.mkdtemp()
+        storage.DATA_DIR = self.tmp
+        storage.TUTORS_FILE = os.path.join(self.tmp, "tutors.json")
+        storage.TUTOR_DIR = os.path.join(self.tmp, "tutors")
+        app.config["TESTING"] = True
+        self.client = app.test_client()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    # ---------- helpers ----------
+
+    def register(self, client, email):
+        return client.post("/register", data={
+            "name": "Tutor", "email": email,
+            "password": "password123", "confirm": "password123"})
+
+    def add_student(self, client, name="Marie"):
+        client.post("/students", data={
+            "name": name, "language": "French", "level": "B1", "goal": "Speak with friends"})
+        html = client.get("/dashboard").get_data(as_text=True)
+        return re.findall(r'/students/([0-9a-f-]{36})"', html)[-1]
+
+    def add_lesson(self, client, sid, day, difficulties):
+        return client.post(f"/students/{sid}/lessons", data={
+            "date": day, "topic": "Weekend", "progress": "",
+            "difficulties": difficulties, "next_action": "Group conversation"})
+
+    # ---------- authentication ----------
+
+    def test_password_is_hashed(self):
+        self.register(self.client, "a@example.com")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertNotEqual(tutor["password_hash"], "password123")
+        self.assertTrue(tutor["password_hash"].startswith("scrypt:"))
+
+    def test_dashboard_requires_login(self):
+        response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    # ---------- per-user isolation ----------
+
+    def test_other_tutor_cannot_read_edit_or_delete_student(self):
+        alice = app.test_client()
+        bob = app.test_client()
+        self.register(alice, "alice@example.com")
+        self.register(bob, "bob@example.com")
+        sid = self.add_student(alice)
+
+        self.assertEqual(bob.get(f"/students/{sid}").status_code, 404)
+        self.assertEqual(bob.get(f"/students/{sid}/prepare").status_code, 404)
+        self.assertEqual(bob.post(f"/students/{sid}/edit", data={
+            "name": "Hacked", "language": "x", "level": "A1"}).status_code, 404)
+        self.assertEqual(bob.post(f"/students/{sid}/delete").status_code, 404)
+        self.assertEqual(self.add_lesson(bob, sid, "2026-11-01", "x").status_code, 404)
+
+        # Alice's student is untouched.
+        alice_id = storage.find_tutor_by_email("alice@example.com")["id"]
+        self.assertEqual(storage.get_student(alice_id, sid)["name"], "Marie")
+
+    # ---------- validation ----------
+
+    def test_invalid_student_is_rejected_on_server(self):
+        self.register(self.client, "a@example.com")
+        self.client.post("/students", data={"name": "", "language": "", "level": "Z9"})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(storage.list_students(tutor["id"]), [])
+
+    def test_future_lesson_date_is_rejected(self):
+        self.register(self.client, "a@example.com")
+        sid = self.add_student(self.client)
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        self.add_lesson(self.client, sid, tomorrow, "past tense")
+        self.add_lesson(self.client, sid, "not-a-date", "past tense")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(storage.list_lessons(tutor["id"], sid), [])
+
+    def test_missing_fields_do_not_crash(self):
+        self.register(self.client, "a@example.com")
+        sid = self.add_student(self.client)
+        for url in ("/students", f"/students/{sid}/edit", f"/students/{sid}/lessons",
+                    f"/students/{sid}/plan", "/profile", "/login", "/register"):
+            self.assertLess(self.client.post(url, data={}).status_code, 500, url)
+        self.assertEqual(self.client.post(f"/students/{sid}/difficulties", data={}).status_code, 400)
+
+    def test_public_profile_escapes_html(self):
+        self.register(self.client, "a@example.com")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.client.post("/profile", data={"languages": "French",
+                                           "philosophy": "<script>alert(1)</script>"})
+        html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("&lt;script&gt;", html)
+
+    # ---------- the preparation rule ----------
+
+    def test_difficulty_recurs_after_two_lessons(self):
+        lessons = [{"difficulties": ["past tense"]}]
+        self.assertEqual(prep.recurring_difficulties(lessons, []), [])
+        lessons.append({"difficulties": ["past tense", "articles"]})
+        result = prep.recurring_difficulties(lessons, [])
+        self.assertEqual([d["tag"] for d in result], ["past tense"])
+        # A resolved difficulty is not highlighted.
+        self.assertEqual(prep.recurring_difficulties(lessons, ["past tense"]), [])
+
+    def test_tags_are_normalized(self):
+        tags, error = prep.parse_difficulties(" Past  TENSE, past tense ,, articles")
+        self.assertIsNone(error)
+        self.assertEqual(tags, ["past tense", "articles"])
+
+    def test_full_workflow(self):
+        self.register(self.client, "a@example.com")
+        sid = self.add_student(self.client)
+        self.add_lesson(self.client, sid, "2026-11-10", "past tense")
+        self.add_lesson(self.client, sid, "2026-11-17", "Past tense, articles")
+        html = self.client.get(f"/students/{sid}/prepare").get_data(as_text=True)
+        self.assertIn("in 2 lessons", html)
+        self.client.post(f"/students/{sid}/plan", data={
+            "focus": "past tense", "activity": "Story game", "ready": "yes"})
+        self.assertIn("Plan ready", self.client.get("/dashboard").get_data(as_text=True))
+        # Deleting the student also deletes the lessons and the plan.
+        self.client.post(f"/students/{sid}/delete")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(storage.list_all_lessons(tutor["id"]), [])
+        self.assertEqual(storage.list_plans(tutor["id"]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

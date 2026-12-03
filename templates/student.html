@@ -15,6 +15,23 @@
   <div class="dashboard-layout">
     <!-- Left column: difficulties and lesson history -->
     <div class="side">
+      <!-- The plan prepared for the next lesson (if any) -->
+      <section class="panel" aria-labelledby="plan-title">
+        <h2 id="plan-title">Next lesson plan</h2>
+        {% if plan %}
+          <p class="plan-status {{ 'ready' if plan.ready else 'draft' }}">
+            {{ 'Ready' if plan.ready else 'Draft' }} · saved {{ plan.updated_at[:10] }}
+          </p>
+          <p><strong>Focus:</strong> {{ plan.focus }}</p>
+          {% if plan.activity %}<p class="plan-activity">{{ plan.activity }}</p>{% endif %}
+          <p class="hint">After the lesson, record it below: this plan is then cleared
+            so you can prepare the next one.</p>
+          <a href="{{ url_for('prepare', student_id=student.id) }}">Edit the plan</a>
+        {% else %}
+          <p class="empty">No plan yet. <a href="{{ url_for('prepare', student_id=student.id) }}">Prepare the next lesson</a>.</p>
+        {% endif %}
+      </section>
+
       <section class="panel" aria-labelledby="difficulties-title">
         <h2 id="difficulties-title">Difficulties</h2>
         {% if difficulties %}
@@ -83,7 +100,9 @@
           </div>
           <div class="field">
             <label for="topic">Topic</label>
+            <!-- If a plan exists, its focus is the likely topic of this lesson. -->
             <input type="text" id="topic" name="topic" maxlength="100" required
+                   value="{{ plan.focus if plan else '' }}"
                    placeholder="e.g. Talking about the weekend" aria-describedby="topic-hint">
             <p class="hint" id="topic-hint" aria-live="polite"></p>
           </div>

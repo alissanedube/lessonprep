@@ -177,6 +177,14 @@ class LessonPrepTests(unittest.TestCase):
         self.client.post(f"/students/{sid}/plan", data={
             "focus": "past tense", "activity": "Story game", "ready": "yes"})
         self.assertIn("Plan ready", self.client.get("/dashboard").get_data(as_text=True))
+        # The plan shows on the student page and fills the lesson topic.
+        page = self.client.get(f"/students/{sid}").get_data(as_text=True)
+        self.assertIn("Story game", page)
+        self.assertIn('value="past tense"', page)
+        # Recording the lesson clears the plan.
+        self.add_lesson(self.client, sid, "2026-11-24", "past tense")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertIsNone(storage.get_plan(tutor["id"], sid))
         # Deleting the student also deletes the lessons and the plan.
         self.client.post(f"/students/{sid}/delete")
         tutor = storage.find_tutor_by_email("a@example.com")

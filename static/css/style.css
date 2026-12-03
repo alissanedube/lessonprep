@@ -349,3 +349,4 @@ details.panel[open] summary { margin-bottom: 1rem; }
 .teach-language { font-weight: 700; min-width: 5.5rem; }
 .teach-range { color: var(--muted); font-size: 0.95rem; }
 .profile-header .teaching-list li { justify-content: center; }
+.plan-activity { white-space: pre-line; overflow-wrap: anywhere; }

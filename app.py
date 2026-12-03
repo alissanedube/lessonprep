@@ -313,6 +313,7 @@ def student_page(student_id):
         student=student,
         lessons=lessons,
         difficulties=prep.all_difficulties(lessons, student.get("resolved", [])),
+        plan=storage.get_plan(session["tutor_id"], student_id),
         levels=LEVELS,
         today=date.today().isoformat(),
     )

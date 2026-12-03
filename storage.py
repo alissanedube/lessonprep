@@ -94,7 +94,7 @@ def create_tutor(name, email, password_hash):
             "name": name,
             "email": email,
             "password_hash": password_hash,  # never the plain password
-            "profile": {"teaching": [], "philosophy": ""},
+            "profile": {"teaching": [], "about": "", "philosophy": ""},
         }
         tutors.append(tutor)
         _save(TUTORS_FILE, tutors)
@@ -102,14 +102,15 @@ def create_tutor(name, email, password_hash):
         return tutor
 
 
-def update_profile(tutor_id, teaching, philosophy):
+def update_profile(tutor_id, teaching, philosophy, about=""):
     """teaching = [{"language": "French", "levels": ["A2", "B1"]}, ...]"""
     with _lock:
         tutors = _load(TUTORS_FILE, [])
         for t in tutors:
             if t["id"] == tutor_id:
                 # update() keeps the other keys, such as the photo.
-                t.setdefault("profile", {}).update(teaching=teaching, philosophy=philosophy)
+                t.setdefault("profile", {}).update(teaching=teaching, about=about,
+                                                   philosophy=philosophy)
                 _save(TUTORS_FILE, tutors)
                 return True
         return False

@@ -141,6 +141,21 @@ class LessonPrepTests(unittest.TestCase):
         html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
         self.assertIn("Elementary to intermediate", html)
 
+    def test_about_me_is_shown_above_teaching_approach(self):
+        self.register(self.client, "a@example.com")
+        self.client.post("/profile", data={
+            "about": "Six years of teaching. <b>bold</b>",
+            "philosophy": "Learn by speaking."})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["about"], "Six years of teaching. <b>bold</b>")
+        html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
+        self.assertLess(html.index("About me"), html.index("My teaching approach"))
+        self.assertIn("&lt;b&gt;bold&lt;/b&gt;", html)  # escaped, not run
+        # Too long is refused, the old text stays.
+        self.client.post("/profile", data={"about": "x" * 1001})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["about"], "Six years of teaching. <b>bold</b>")
+
     def test_levels_without_language_are_rejected(self):
         self.register(self.client, "a@example.com")
         self.client.post("/profile", data={"language_1": "", "levels_1": ["B1"]})

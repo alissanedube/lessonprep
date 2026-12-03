@@ -151,6 +151,12 @@
             <p class="hint">A1–A2 beginner · B1–B2 intermediate · C1–C2 advanced (CEFR scale)</p>
           </fieldset>
           <div class="field">
+            <label for="about">About me</label>
+            <textarea id="about" name="about" rows="5" maxlength="1000" aria-describedby="about-hint"
+                      placeholder="e.g. I have taught French for 6 years, online and in schools. I am a native speaker from Lyon and I hold a DELF examiner certificate.">{{ tutor.profile.about or '' }}</textarea>
+            <p class="hint" id="about-hint">Your experience, training, certificates, the languages you speak, where you are from. Shown on your public profile.</p>
+          </div>
+          <div class="field">
             <label for="philosophy">Teaching approach</label>
             <textarea id="philosophy" name="philosophy" rows="4" maxlength="500">{{ tutor.profile.philosophy }}</textarea>
           </div>

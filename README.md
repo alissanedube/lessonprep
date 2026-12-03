@@ -16,7 +16,7 @@ Alissane Dube 40375727
 ## Features
 **Public (no account needed)**
 - Landing page
-- Public tutor profile (`/tutor/<id>`): photo, each language with its own CEFR levels,
+- Public tutor profile (`/tutor/<id>`): photo, "About me", each language with its own CEFR levels,
   teaching approach, and a trial-lesson request form
 - Profile photo upload: JPEG, PNG or WebP only (checked from the file content), 2 MB max
 

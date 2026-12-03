@@ -41,7 +41,10 @@ def main():
         [{"language": "French", "levels": ["A2", "B1", "B2", "C1"]},
          {"language": "Spanish", "levels": ["B1", "B2"]}],
         "Mistakes are how we learn. Every lesson starts from your own goal "
-        "and from what we noticed last time.")
+        "and from what we noticed last time.",
+        about="I have taught French and Spanish online for six years, to adults "
+              "and teenagers. I grew up in Montreal speaking both languages, I studied "
+              "linguistics, and I help students prepare for the DELF and DELE exams.")
 
     lucas = storage.create_student(tid, "Lucas", "French", "B1",
                                    "Speak confidently with friends")

@@ -453,6 +453,7 @@ def edit_profile():
     """The form has 3 rows: language_1 + levels_1, language_2 + levels_2, ...
     Each language gets its own levels, so "French A2-C1, Spanish B1-B2"
     is clear. Empty rows are ignored."""
+    about = field("about")
     philosophy = field("philosophy")
     teaching = []
     errors = []
@@ -473,13 +474,15 @@ def edit_profile():
             errors.append(f"{language} is listed twice.")
         else:
             teaching.append({"language": language, "levels": levels})
+    if len(about) > 1000:
+        errors.append("About me: max 1000 characters.")
     if len(philosophy) > 500:
         errors.append("Teaching philosophy: max 500 characters.")
 
     if errors:
         flash_all(errors)
     else:
-        storage.update_profile(session["tutor_id"], teaching, philosophy)
+        storage.update_profile(session["tutor_id"], teaching, philosophy, about)
         flash("Public profile saved.", "success")
     return redirect(url_for("dashboard"))
 

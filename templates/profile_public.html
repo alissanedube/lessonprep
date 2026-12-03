@@ -30,14 +30,25 @@
   </header>
 
   <div class="dashboard-layout">
-    <section class="panel" aria-labelledby="about-title">
-      <h2 id="about-title">My teaching approach</h2>
-      {% if tutor.profile.philosophy %}
-        <p class="philosophy">{{ tutor.profile.philosophy }}</p>
-      {% else %}
-        <p class="empty">This tutor has not written their approach yet.</p>
-      {% endif %}
-    </section>
+    <div class="side">
+      <section class="panel" aria-labelledby="about-me-title">
+        <h2 id="about-me-title">About me</h2>
+        {% if tutor.profile.about %}
+          <p class="philosophy">{{ tutor.profile.about }}</p>
+        {% else %}
+          <p class="empty">This tutor has not written about themselves yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel" aria-labelledby="approach-title">
+        <h2 id="approach-title">My teaching approach</h2>
+        {% if tutor.profile.philosophy %}
+          <p class="philosophy">{{ tutor.profile.philosophy }}</p>
+        {% else %}
+          <p class="empty">This tutor has not written their approach yet.</p>
+        {% endif %}
+      </section>
+    </div>
 
     <section class="panel" aria-labelledby="trial-title">
       <h2 id="trial-title">Request a trial lesson</h2>

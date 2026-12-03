@@ -16,8 +16,9 @@ Alissane Dube 40375727
 ## Features
 **Public (no account needed)**
 - Landing page
-- Public tutor profile (`/tutor/<id>`): languages, levels, teaching approach,
-  and a trial-lesson request form
+- Public tutor profile (`/tutor/<id>`): photo, each language with its own CEFR levels,
+  teaching approach, and a trial-lesson request form
+- Profile photo upload: JPEG, PNG or WebP only (checked from the file content), 2 MB max
 
 **Accounts**
 - Sign up, log in, log out; passwords hashed with Werkzeug (scrypt)
@@ -82,6 +83,7 @@ HTML escaping on the public page, and the 2-lessons rule.
 data/tutors.json              every tutor: account + public profile
 data/tutors/<tutor_id>.json   one tutor's private data:
                               students, lessons, plans, trial requests
+data/photos/<tutor_id>.<ext>  the tutor's profile photo (jpg, png or webp)
 ```
 
 ## Project structure

@@ -15,7 +15,7 @@ from datetime import date
 from functools import wraps
 
 from dotenv import load_dotenv
-from flask import (Flask, abort, flash, redirect, render_template, request,
+from flask import (Flask, abort, flash, redirect, render_template, request, send_file,
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -36,6 +36,10 @@ if not app.config["SECRET_KEY"]:
 # on requests coming from other websites.
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# Largest request accepted (a profile photo): bigger requests get a 413 error.
+MAX_PHOTO_MB = 2
+app.config["MAX_CONTENT_LENGTH"] = MAX_PHOTO_MB * 1024 * 1024
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
@@ -285,6 +289,7 @@ def dashboard():
         levels=LEVELS,
         teaching=teaching_rows(tutor["profile"]),
         max_taught=MAX_TAUGHT_LANGUAGES,
+        max_photo_mb=MAX_PHOTO_MB,
     )
 
 
@@ -479,11 +484,55 @@ def edit_profile():
     return redirect(url_for("dashboard"))
 
 
+@app.route("/profile/photo", methods=["POST"])
+@login_required
+def edit_photo():
+    """Upload or remove the tutor's profile photo."""
+    tutor_id = session["tutor_id"]
+    if field("action") == "remove":
+        storage.delete_photo(tutor_id)
+        flash("Photo removed.", "success")
+        return redirect(url_for("dashboard"))
+
+    upload = request.files.get("photo")
+    if upload is None or upload.filename == "":
+        flash("Choose a photo first.", "error")
+        return redirect(url_for("dashboard"))
+
+    data = upload.read()
+    ext = storage.detect_image_type(data)
+    if ext is None:
+        flash("The photo must be a JPEG, PNG or WebP image.", "error")
+    else:
+        storage.save_photo(tutor_id, data, ext)
+        flash("Photo saved.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/photo/<tutor_id>")
+def tutor_photo(tutor_id):
+    """Public: the photo shown on the tutor's profile page."""
+    found = storage.photo_file(tutor_id)
+    if found is None:
+        abort(404)
+    path, mimetype = found
+    response = send_file(path, mimetype=mimetype)
+    # The browser must trust our image type and never guess another one.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 # ---------- Errors ----------
 
 @app.errorhandler(400)
 def bad_request(_e):
     return render_template("error.html", message="This request is not valid."), 400
+
+
+@app.errorhandler(413)
+def too_large(_e):
+    flash(f"The photo is too large (max {MAX_PHOTO_MB} MB).", "error")
+    return redirect(url_for("dashboard"))
 
 
 @app.errorhandler(404)

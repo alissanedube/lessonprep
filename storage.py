@@ -108,7 +108,8 @@ def update_profile(tutor_id, teaching, philosophy):
         tutors = _load(TUTORS_FILE, [])
         for t in tutors:
             if t["id"] == tutor_id:
-                t["profile"] = {"teaching": teaching, "philosophy": philosophy}
+                # update() keeps the other keys, such as the photo.
+                t.setdefault("profile", {}).update(teaching=teaching, philosophy=philosophy)
                 _save(TUTORS_FILE, tutors)
                 return True
         return False
@@ -287,6 +288,85 @@ def clear_plan(tutor_id, student_id):
         ws = _load(path, _empty_workspace())
         ws["plans"] = [p for p in ws.get("plans", []) if p["student_id"] != student_id]
         _save(path, ws)
+
+
+# ---------- Profile photo (one image file per tutor) ----------
+
+# Only these image types are accepted. SVG is NOT allowed: an SVG file
+# is XML and can contain JavaScript.
+PHOTO_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+def _photo_dir():
+    return os.path.join(DATA_DIR, "photos")
+
+
+def detect_image_type(data):
+    """Look at the first bytes of the file (its "magic number"), not at its
+    name: a file called photo.png that is really text or HTML is refused."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def save_photo(tutor_id, data, ext):
+    """Save the photo as data/photos/<tutor_id>.<ext>. The file name comes
+    from the tutor id (checked as a UUID) and our own extension, never
+    from the name of the uploaded file."""
+    if not UUID_RE.match(tutor_id or "") or ext not in PHOTO_TYPES:
+        raise ValueError("invalid photo")
+    with _lock:
+        os.makedirs(_photo_dir(), exist_ok=True)
+        _remove_photo_files(tutor_id)
+        path = os.path.join(_photo_dir(), f"{tutor_id}.{ext}")
+        tmp_path = path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, path)
+        _set_photo_in_profile(tutor_id, ext)
+
+
+def delete_photo(tutor_id):
+    if not UUID_RE.match(tutor_id or ""):
+        return
+    with _lock:
+        _remove_photo_files(tutor_id)
+        _set_photo_in_profile(tutor_id, None)
+
+
+def photo_file(tutor_id):
+    """(path, mimetype) of the tutor's photo, or None if there is none."""
+    tutor = find_tutor_by_id(tutor_id)
+    ext = tutor and tutor.get("profile", {}).get("photo")
+    if ext not in PHOTO_TYPES:
+        return None
+    path = os.path.join(_photo_dir(), f"{tutor_id}.{ext}")
+    if not os.path.exists(path):
+        return None
+    return path, PHOTO_TYPES[ext]
+
+
+def _remove_photo_files(tutor_id):
+    for ext in PHOTO_TYPES:
+        path = os.path.join(_photo_dir(), f"{tutor_id}.{ext}")
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def _set_photo_in_profile(tutor_id, ext):
+    tutors = _load(TUTORS_FILE, [])
+    for t in tutors:
+        if t["id"] == tutor_id:
+            profile = t.setdefault("profile", {})
+            profile["photo"] = ext
+            # A new number each time, so browsers load the new photo.
+            profile["photo_version"] = profile.get("photo_version", 0) + 1
+            _save(TUTORS_FILE, tutors)
+            return
 
 
 # ---------- Trial requests (written from the public page) ----------

@@ -156,6 +156,30 @@
           </div>
           <button type="submit" class="button">Save profile</button>
         </form>
+
+        <!-- The photo has its own form: a file upload needs multipart/form-data. -->
+        <div class="photo-editor">
+          <h3>Profile photo</h3>
+          {% if tutor.profile.photo %}
+            <img class="photo-preview" src="{{ url_for('tutor_photo', tutor_id=tutor.id, v=tutor.profile.photo_version) }}"
+                 alt="Your current photo" width="72" height="72">
+          {% endif %}
+          <form id="photo-form" action="{{ url_for('edit_photo') }}" method="post" enctype="multipart/form-data">
+            <div class="field">
+              <label for="photo">{{ 'Replace your photo' if tutor.profile.photo else 'Add a photo of you' }}</label>
+              <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" required
+                     data-max-mb="{{ max_photo_mb }}" aria-describedby="photo-hint">
+              <p class="hint" id="photo-hint" aria-live="polite">JPEG, PNG or WebP, {{ max_photo_mb }} MB max. Shown on your public profile.</p>
+            </div>
+            <button type="submit" class="button">Upload photo</button>
+          </form>
+          {% if tutor.profile.photo %}
+            <form action="{{ url_for('edit_photo') }}" method="post" data-confirm="Remove your photo?">
+              <input type="hidden" name="action" value="remove">
+              <button type="submit" class="link-button danger-link">Remove photo</button>
+            </form>
+          {% endif %}
+        </div>
       </details>
     </div>
   </div>
@@ -163,4 +187,6 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/photo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/confirm.js') }}"></script>
 {% endblock %}

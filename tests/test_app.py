@@ -158,6 +158,55 @@ class LessonPrepTests(unittest.TestCase):
         self.assertIn("French", html)
         self.assertIn("Intermediate", html)
 
+    # ---------- profile photo ----------
+
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+
+    def upload(self, client, data, name="me.png"):
+        import io
+        return client.post("/profile/photo", data={"photo": (io.BytesIO(data), name)},
+                           content_type="multipart/form-data")
+
+    def test_photo_upload_shows_on_public_profile(self):
+        self.register(self.client, "a@example.com")
+        self.upload(self.client, self.PNG)
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["photo"], "png")
+        html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
+        self.assertIn(f"/photo/{tutor['id']}", html)
+        photo = app.test_client().get(f"/photo/{tutor['id']}")
+        self.assertEqual(photo.status_code, 200)
+        self.assertEqual(photo.mimetype, "image/png")
+        self.assertEqual(photo.headers["X-Content-Type-Options"], "nosniff")
+        photo.close()
+        # Saving the profile text keeps the photo.
+        self.client.post("/profile", data={"language_1": "French", "levels_1": ["B1"]})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["photo"], "png")
+
+    def test_fake_or_svg_photo_is_refused(self):
+        self.register(self.client, "a@example.com")
+        self.upload(self.client, b"<html><script>alert(1)</script></html>", "evil.png")
+        self.upload(self.client, b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "x.svg")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertFalse(tutor["profile"].get("photo"))
+        self.assertEqual(app.test_client().get(f"/photo/{tutor['id']}").status_code, 404)
+
+    def test_too_large_photo_is_refused(self):
+        self.register(self.client, "a@example.com")
+        response = self.upload(self.client, self.PNG + b"\x00" * (3 * 1024 * 1024))
+        self.assertEqual(response.status_code, 302)
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertFalse(tutor["profile"].get("photo"))
+
+    def test_photo_can_be_removed(self):
+        self.register(self.client, "a@example.com")
+        self.upload(self.client, self.PNG)
+        self.client.post("/profile/photo", data={"action": "remove"})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertFalse(tutor["profile"].get("photo"))
+        self.assertEqual(app.test_client().get(f"/photo/{tutor['id']}").status_code, 404)
+
     # ---------- the preparation rule ----------
 
     def test_difficulty_recurs_after_two_lessons(self):

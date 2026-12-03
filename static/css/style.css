@@ -350,3 +350,27 @@ details.panel[open] summary { margin-bottom: 1rem; }
 .teach-range { color: var(--muted); font-size: 0.95rem; }
 .profile-header .teaching-list li { justify-content: center; }
 .plan-activity { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- Profile photo ---------- */
+.profile-photo {
+  display: block;
+  width: 140px;
+  height: 140px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--accent-light);
+}
+.profile-photo.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-size: 2.75rem;
+  font-weight: 700;
+}
+.photo-editor { border-top: 1px solid var(--border); margin-top: 1.25rem; padding-top: 1rem; }
+.photo-editor h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.photo-preview { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; margin-bottom: 0.5rem; }

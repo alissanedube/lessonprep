@@ -3,6 +3,14 @@
 {% block content %}
 <article class="public-profile">
   <header class="profile-header">
+    {% if tutor.profile.photo %}
+      <img class="profile-photo" src="{{ url_for('tutor_photo', tutor_id=tutor.id, v=tutor.profile.photo_version) }}"
+           alt="Photo of {{ tutor.name }}" width="140" height="140">
+    {% else %}
+      <div class="profile-photo placeholder" aria-hidden="true">
+        {%- for part in tutor.name.split()[:2] %}{{ part[0]|upper }}{% endfor -%}
+      </div>
+    {% endif %}
     <h1>{{ tutor.name }}</h1>
     {% if teaching %}
       <ul class="teaching-list">

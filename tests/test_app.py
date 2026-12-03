@@ -60,6 +60,13 @@ class LessonPrepTests(unittest.TestCase):
         self.assertNotEqual(tutor["password_hash"], "password123")
         self.assertTrue(tutor["password_hash"].startswith("scrypt:"))
 
+    def test_home_button_depends_on_login(self):
+        self.assertIn("Create your free account", self.client.get("/").get_data(as_text=True))
+        self.register(self.client, "a@example.com")
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Go to my dashboard", html)
+        self.assertNotIn("Create your free account", html)
+
     def test_dashboard_requires_login(self):
         response = self.client.get("/dashboard")
         self.assertEqual(response.status_code, 302)

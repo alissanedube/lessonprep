@@ -6,7 +6,12 @@
   <p>LessonPrep helps independent language tutors prepare personalized lessons
      faster. Each student's goal, recurring difficulties and next steps,
      together in one private view.</p>
-  <a class="button button-large" href="{{ url_for('register') }}">Create your free account</a>
+  {# Same check as the navigation bar: a logged-in tutor goes to the dashboard. #}
+  {% if session.get('tutor_id') %}
+    <a class="button button-large" href="{{ url_for('dashboard') }}">Go to my dashboard</a>
+  {% else %}
+    <a class="button button-large" href="{{ url_for('register') }}">Create your free account</a>
+  {% endif %}
 </section>
 
 <section class="features" aria-labelledby="features-title">

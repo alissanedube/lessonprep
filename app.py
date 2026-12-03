@@ -39,6 +39,19 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
+# CEFR level names, so "B1" is understandable to a visitor.
+LEVEL_NAMES = {
+    "A1": "Beginner", "A2": "Elementary",
+    "B1": "Intermediate", "B2": "Upper intermediate",
+    "C1": "Advanced", "C2": "Proficient",
+}
+MAX_TAUGHT_LANGUAGES = 3  # rows in the "Languages and levels" form
+
+
+@app.context_processor
+def level_names():
+    """Make LEVEL_NAMES available in every template."""
+    return {"level_names": LEVEL_NAMES}
 
 
 # ---------- Helpers ----------
@@ -57,6 +70,19 @@ def login_required(view):
 def field(name):
     """Read a form field safely: missing fields become "" instead of crashing."""
     return (request.form.get(name) or "").strip()
+
+
+def teaching_rows(profile):
+    """The tutor's languages, each with its own levels:
+    [{"language": "French", "levels": ["A2", "B1"]}, ...]
+
+    Profiles saved before this change had one "languages" text and one
+    list of levels for all languages: show them as a single row."""
+    if "teaching" in profile:
+        return profile["teaching"]
+    if profile.get("languages"):
+        return [{"language": profile["languages"], "levels": profile.get("levels", [])}]
+    return []
 
 
 def valid_email(email):
@@ -144,13 +170,15 @@ def public_profile(tutor_id):
             for e in errors:
                 flash(e, "error")
             return render_template("profile_public.html", tutor=tutor,
+                                   teaching=teaching_rows(tutor["profile"]),
                                    form={"name": name, "email": email, "message": message}), 400
 
         storage.add_trial_request(tutor["id"], name, email, message)
         flash(f"Thanks! {tutor['name']} will contact you soon.", "success")
         return redirect(url_for("public_profile", tutor_id=tutor["id"]))
 
-    return render_template("profile_public.html", tutor=tutor, form={})
+    return render_template("profile_public.html", tutor=tutor,
+                           teaching=teaching_rows(tutor["profile"]), form={})
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -255,6 +283,8 @@ def dashboard():
         need_plan=need_plan,
         requests=storage.list_trial_requests(tutor["id"]),
         levels=LEVELS,
+        teaching=teaching_rows(tutor["profile"]),
+        max_taught=MAX_TAUGHT_LANGUAGES,
     )
 
 
@@ -414,23 +444,36 @@ def save_plan(student_id):
 @app.route("/profile", methods=["POST"])
 @login_required
 def edit_profile():
-    languages = field("languages")
+    """The form has 3 rows: language_1 + levels_1, language_2 + levels_2, ...
+    Each language gets its own levels, so "French A2-C1, Spanish B1-B2"
+    is clear. Empty rows are ignored."""
     philosophy = field("philosophy")
-    # getlist returns every checked box; keep only real levels, in order.
-    picked = request.form.getlist("levels")
-    levels = [lvl for lvl in LEVELS if lvl in picked]
-
+    teaching = []
     errors = []
-    if len(languages) > 100:
-        errors.append("Languages taught: max 100 characters.")
+    for i in range(1, MAX_TAUGHT_LANGUAGES + 1):
+        language = field(f"language_{i}")
+        # getlist returns every checked box; keep only real levels, in order.
+        picked = request.form.getlist(f"levels_{i}")
+        levels = [lvl for lvl in LEVELS if lvl in picked]
+        if not language and not levels:
+            continue  # empty row
+        if not language:
+            errors.append(f"Row {i}: write the language for the levels you checked.")
+        elif len(language) > 40:
+            errors.append(f"Row {i}: language name is too long (max 40 characters).")
+        elif not levels:
+            errors.append(f"Check at least one level for {language}.")
+        elif language.lower() in [t["language"].lower() for t in teaching]:
+            errors.append(f"{language} is listed twice.")
+        else:
+            teaching.append({"language": language, "levels": levels})
     if len(philosophy) > 500:
         errors.append("Teaching philosophy: max 500 characters.")
 
     if errors:
-        for e in errors:
-            flash(e, "error")
+        flash_all(errors)
     else:
-        storage.update_profile(session["tutor_id"], languages, levels, philosophy)
+        storage.update_profile(session["tutor_id"], teaching, philosophy)
         flash("Public profile saved.", "success")
     return redirect(url_for("dashboard"))
 

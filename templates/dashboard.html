@@ -51,7 +51,7 @@
             <li class="student-card" data-name="{{ s.name|lower }}" data-language="{{ s.language|lower }}"
                 data-difficulties="{{ o.recurring|join('|') }}">
               <h3><a href="{{ url_for('student_page', student_id=s.id) }}">{{ s.name }}</a></h3>
-              <p>{{ s.language }} · <span class="badge">{{ s.level }}</span>
+              <p>{{ s.language }} · <span class="badge" title="{{ level_names[s.level] }}">{{ s.level }}</span>
                  · last lesson: {{ o.last_date or 'none yet' }}</p>
               {% if s.goal %}<p class="goal">Goal: {{ s.goal }}</p>{% endif %}
               {% if o.recurring %}
@@ -96,7 +96,7 @@
             <label for="level">Level</label>
             <select id="level" name="level" required>
               {% for lvl in levels %}
-                <option value="{{ lvl }}">{{ lvl }}</option>
+                <option value="{{ lvl }}">{{ lvl }} – {{ level_names[lvl] }}</option>
               {% endfor %}
             </select>
           </div>
@@ -128,19 +128,27 @@
       <details class="panel">
         <summary><h2>Edit my public profile</h2></summary>
         <form action="{{ url_for('edit_profile') }}" method="post">
-          <div class="field">
-            <label for="languages">Languages taught</label>
-            <input type="text" id="languages" name="languages" maxlength="100"
-                   value="{{ tutor.profile.languages }}" placeholder="e.g. French and Spanish">
-          </div>
           <fieldset class="field">
-            <legend>Levels taught</legend>
-            {% for lvl in levels %}
-              <label class="inline">
-                <input type="checkbox" name="levels" value="{{ lvl }}"
-                       {% if lvl in tutor.profile.levels %}checked{% endif %}> {{ lvl }}
-              </label>
+            <legend>Languages and levels taught</legend>
+            <p class="hint">One language per row, with the levels you teach in that language.
+              Leave a row empty if you don't need it.</p>
+            {% for i in range(1, max_taught + 1) %}
+              {% set row = teaching[i - 1] if teaching|length >= i else {"language": "", "levels": []} %}
+              <div class="teach-row">
+                <label for="language_{{ i }}">Language {{ i }}</label>
+                <input type="text" id="language_{{ i }}" name="language_{{ i }}" maxlength="40"
+                       value="{{ row.language }}" placeholder="{{ ['e.g. French', 'e.g. Spanish', 'e.g. English'][i - 1] }}">
+                <div class="level-checks" role="group" aria-label="Levels for language {{ i }}">
+                  {% for lvl in levels %}
+                    <label class="inline" title="{{ level_names[lvl] }}">
+                      <input type="checkbox" name="levels_{{ i }}" value="{{ lvl }}"
+                             {% if lvl in row.levels %}checked{% endif %}> {{ lvl }}
+                    </label>
+                  {% endfor %}
+                </div>
+              </div>
             {% endfor %}
+            <p class="hint">A1–A2 beginner · B1–B2 intermediate · C1–C2 advanced (CEFR scale)</p>
           </fieldset>
           <div class="field">
             <label for="philosophy">Teaching approach</label>

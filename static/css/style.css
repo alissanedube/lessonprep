@@ -338,3 +338,14 @@ details.panel[open] summary { margin-bottom: 1rem; }
   .filters { grid-template-columns: 2fr 1fr 1fr; }
 }
 .student-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+
+/* ---------- Languages and levels ---------- */
+.teach-row { border-top: 1px solid var(--border); padding: 0.6rem 0; }
+.teach-row:first-of-type { border-top: none; }
+.teach-row input[type="text"] { margin-bottom: 0.35rem; }
+.level-checks { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.teaching-list { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
+.teaching-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.teach-language { font-weight: 700; min-width: 5.5rem; }
+.teach-range { color: var(--muted); font-size: 0.95rem; }
+.profile-header .teaching-list li { justify-content: center; }

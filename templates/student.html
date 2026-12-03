@@ -6,7 +6,7 @@
   <header class="student-header">
     <div>
       <h1>{{ student.name }}</h1>
-      <p>{{ student.language }} · <span class="badge">{{ student.level }}</span></p>
+      <p>{{ student.language }} · <span class="badge">{{ student.level }}</span> {{ level_names[student.level] }}</p>
       {% if student.goal %}<p class="goal">Goal: {{ student.goal }}</p>{% endif %}
     </div>
     <a class="button" href="{{ url_for('prepare', student_id=student.id) }}">Prepare next lesson</a>
@@ -127,7 +127,7 @@
             <label for="level">Level</label>
             <select id="level" name="level" required>
               {% for lvl in levels %}
-                <option value="{{ lvl }}" {% if lvl == student.level %}selected{% endif %}>{{ lvl }}</option>
+                <option value="{{ lvl }}" {% if lvl == student.level %}selected{% endif %}>{{ lvl }} – {{ level_names[lvl] }}</option>
               {% endfor %}
             </select>
           </div>

@@ -119,6 +119,38 @@ class LessonPrepTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
 
+    # ---------- languages and levels on the profile ----------
+
+    def test_each_language_has_its_own_levels(self):
+        self.register(self.client, "a@example.com")
+        self.client.post("/profile", data={
+            "language_1": "French", "levels_1": ["A2", "B1"],
+            "language_2": "Spanish", "levels_2": ["C1"],
+            "language_3": "", "philosophy": ""})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["teaching"], [
+            {"language": "French", "levels": ["A2", "B1"]},
+            {"language": "Spanish", "levels": ["C1"]}])
+        html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
+        self.assertIn("Elementary to intermediate", html)
+
+    def test_levels_without_language_are_rejected(self):
+        self.register(self.client, "a@example.com")
+        self.client.post("/profile", data={"language_1": "", "levels_1": ["B1"]})
+        self.client.post("/profile", data={"language_1": "French", "levels_1": ["Z9"]})
+        tutor = storage.find_tutor_by_email("a@example.com")
+        self.assertEqual(tutor["profile"]["teaching"], [])
+
+    def test_old_profile_format_still_shows(self):
+        self.register(self.client, "a@example.com")
+        tutor = storage.find_tutor_by_email("a@example.com")
+        tutors = storage._load(storage.TUTORS_FILE, [])
+        tutors[0]["profile"] = {"languages": "French", "levels": ["B1"], "philosophy": ""}
+        storage._save(storage.TUTORS_FILE, tutors)
+        html = app.test_client().get(f"/tutor/{tutor['id']}").get_data(as_text=True)
+        self.assertIn("French", html)
+        self.assertIn("Intermediate", html)
+
     # ---------- the preparation rule ----------
 
     def test_difficulty_recurs_after_two_lessons(self):

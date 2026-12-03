@@ -37,7 +37,9 @@ def main():
     tutor = storage.create_tutor("Camille Martin", DEMO_EMAIL, generate_password_hash(password))
     tid = tutor["id"]
     storage.update_profile(
-        tid, "French and Spanish", ["A2", "B1", "B2", "C1"],
+        tid,
+        [{"language": "French", "levels": ["A2", "B1", "B2", "C1"]},
+         {"language": "Spanish", "levels": ["B1", "B2"]}],
         "Mistakes are how we learn. Every lesson starts from your own goal "
         "and from what we noticed last time.")
 

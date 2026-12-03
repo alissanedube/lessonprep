@@ -94,7 +94,7 @@ def create_tutor(name, email, password_hash):
             "name": name,
             "email": email,
             "password_hash": password_hash,  # never the plain password
-            "profile": {"languages": "", "levels": [], "philosophy": ""},
+            "profile": {"teaching": [], "philosophy": ""},
         }
         tutors.append(tutor)
         _save(TUTORS_FILE, tutors)
@@ -102,13 +102,13 @@ def create_tutor(name, email, password_hash):
         return tutor
 
 
-def update_profile(tutor_id, languages, levels, philosophy):
+def update_profile(tutor_id, teaching, philosophy):
+    """teaching = [{"language": "French", "levels": ["A2", "B1"]}, ...]"""
     with _lock:
         tutors = _load(TUTORS_FILE, [])
         for t in tutors:
             if t["id"] == tutor_id:
-                t["profile"] = {"languages": languages, "levels": levels,
-                                "philosophy": philosophy}
+                t["profile"] = {"teaching": teaching, "philosophy": philosophy}
                 _save(TUTORS_FILE, tutors)
                 return True
         return False

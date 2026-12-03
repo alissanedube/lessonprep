@@ -4,13 +4,20 @@
 <article class="public-profile">
   <header class="profile-header">
     <h1>{{ tutor.name }}</h1>
-    {% if tutor.profile.languages %}
-      <p class="profile-languages">Teaches {{ tutor.profile.languages }}</p>
-    {% endif %}
-    {% if tutor.profile.levels %}
-      <p>
-        {% for lvl in tutor.profile.levels %}<span class="badge">{{ lvl }}</span> {% endfor %}
-      </p>
+    {% if teaching %}
+      <ul class="teaching-list">
+        {% for row in teaching %}
+          <li>
+            <span class="teach-language">{{ row.language }}</span>
+            {% for lvl in row.levels %}<span class="badge" title="{{ level_names[lvl] }}">{{ lvl }}</span> {% endfor %}
+            <span class="teach-range">
+              {%- if row.levels|length == 1 %}{{ level_names[row.levels[0]] }}
+              {%- else %}{{ level_names[row.levels[0]] }} to {{ level_names[row.levels[-1]]|lower }}{% endif -%}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="hint">Levels use the CEFR scale: A1–A2 beginner, B1–B2 intermediate, C1–C2 advanced.</p>
     {% endif %}
   </header>
 
